@@ -1,55 +1,140 @@
 import json
 import os
 
-class Dziennik_logopedy:
-    def __init__(self, imie, wiek, poprawne_dzwienki=None, niepoprawne_dzwienki= None, wymieszane=None):
-        self.imie = imie
-        self.wiek = wiek
-        self.correct = poprawne_dzwienki if poprawne_dzwienki is not None else []
-        self.incorrect = niepoprawne_dzwienki if  niepoprawne_dzwienki is not None else []
-        self.wymieszane = wymieszane if wymieszane is not None else []
+class Child:
+    def __init__(self, name, age, correct_sounds=None, incorrect_sounds=None, mixed_sounds=None):
+        self.name = name
+        self.age = age
+        self.correct_sounds = correct_sounds if correct_sounds is not None else []
+        self.incorrect_sounds = incorrect_sounds if incorrect_sounds is not None else []
+        self.mixed_sounds = mixed_sounds if mixed_sounds is not None else []
 
-    def to_dikt(self):
-        return{"name": self.imie,
-               "wiek" : self.wiek,
-               "poprawne": self.correct,
-               "niepoprawne": self.incorrect,
-               "wymieszane": self.wymieszane}
-
-    @classmethod
-    def from_dict(cls, data):
-         return cls( data["name"],
-                     data["wiek"],
-                     data["poprawne"],
-                     data["niepoprawne"],
-                     data["wymieszane"])
+    def to_dict(self):
+        """Перетворює об'єкт дитини у словник """
+        return {
+            "name": self.name,
+            "age": self.age,
+            "correct_sounds": self.correct_sounds,
+            "incorrect_sounds": self.incorrect_sounds,
+            "mixed_sounds": self.mixed_sounds}
+@classmethod
+def from_dict(cls, data):
+        """Створює об'єкт Child зі словника (виправлено)."""
+        return cls(
+                      name=data.get("name"),
+                      age=data.get("age"),
+                      correct_sounds=data.get("correct_sounds"),
+                      incorrect_sounds=data.get("incorrect_sounds"),
+                       mixed_sounds=data.get("mixed_sounds"))
 
 class LogopedApp:
-    def __init__(self, filename="dzieci_diagnostowane.json"):
+    def __init__(self, filename="children_database.json"):
         self.filename = filename
         self.children = []
         self.load_data()
 
-    def add_child(self, imie, wiek):
-        new_child = Child(imie, wiek)
+    def add_child(self, name, age):
+        """Додає нову дитину до списку."""
+        new_child = Child(name, age)
         self.children.append(new_child)
         self.save_data()
-        print(f" Дитину {imie} ({wiek} р.) успішно додано!")
+        print(f"👶 Дитину {name} ({age} р.) успішно додано!")
 
-    def run_diagnostics(self, imie):
-        child = self.find_child(imie)
+    def run_diagnostics(self, name):
+        """Проводить діагностику звуків для конкретної дитини."""
+        child = self.find_child(name)
         if not child:
-            print(" Дитину з таким ім'ям не знайдено.")
+            print("❌ Дитину з таким ім'ям не знайдено.")
             return
-        print(f"\n--- Діагностика звуків для: {child.imie} ({child.wiek} років) ---")
+
+        print(f"\n--- Діагностика звуків для: {child.name} ({child.age} років) ---")
         print("Вводьте звуки через кому (наприклад: р, л, с)")
 
         correct = input("1. Які звуки вимовляє ПРАВИЛЬНО?: ").strip()
         incorrect = input("2. Які звуки вимовляє НЕПРАВИЛЬНО (відсутні/спотворені)?: ").strip()
         mixed = input("3. Які звуки ЗМІШУЄ (замінює один на інший)?: ").strip()
+
         child.correct_sounds = [s.strip() for s in correct.split(",") if s.strip()]
         child.incorrect_sounds = [s.strip() for s in incorrect.split(",") if s.strip()]
         child.mixed_sounds = [s.strip() for s in mixed.split(",") if s.strip()]
-        self.save_data()
-        print(f" Діагностику для {child.imie} збережено!")
 
+        self.save_data()
+        print(f"✅ Діагностику для {child.name} збережено!")
+
+    def show_children_by_age(self):
+        """Виводить список дітей, відсортований за віком."""
+        if not self.children:
+            print("📭 Список дітей порожній.")
+            return
+        sorted_children = sorted(self.children, key=lambda c: c.age)
+        print("\n--- СПИСОК ДІТЕЙ (за віком) ---")
+        for child in sorted_children:
+            print(f"• {child.name} — Вік: {child.age} р.")
+            print(f"  [+] Правильні: {', '.join(child.correct_sounds) if child.correct_sounds else '-'}")
+            print(f"  [-] Неправильні: {', '.join(child.incorrect_sounds) if child.incorrect_sounds else '-'}")
+            print(f"  [/] Змішує: {', '.join(child.mixed_sounds) if child.mixed_sounds else '-'}")
+        print("-------------------------------")
+
+    def find_child(self, name):
+        for child in self.children:
+            if child.name.lower() == name.lower():
+                return child
+        return None
+
+    def save_data(self):
+        """Зберігає всіх дітей у файл JSON."""
+        try:
+          with open(self.filename, mode="w", encoding="utf-8") as f:
+            json_data = [child.to_dict() for child in self.children]
+            json.dump(json_data, f, ensure_ascii=False, indent=4)
+        except Exception as e:
+             print(f"❌ Помилка запису у файл: {e}")
+    def load_data(self):
+        """Завантажує дані з файлу JSON, якщо він існує."""
+        if os.path.exists(self.filename):
+            try:
+                with open(self.filename, "r", encoding="utf-8") as f:
+                    json_data = json.load(f)
+                    self.children = [Child.from_dict(data) for data in json_data]
+            except Exception:
+                print("⚠️ Не вдалося прочитати базу даних, створено нову.")
+                self.children = []
+
+
+# --- Простий інтерфейс у консолі для перевірки роботи програми ---
+def main():
+    app = LogopedApp()
+
+    while True:
+        print("\n=== МЕНЮ ЛОГОПЕДА ===")
+        print("1. Додати дитину")
+        print("2. Провести/оновити діагностику звуків")
+        print("3. Переглянути список дітей (за віком)")
+        print("4. Вийти")
+
+        choice = input("Оберіть дію (1-4): ").strip()
+
+        if choice == "1":
+            name = input("Введіть ім'я та прізвище дитини: ").strip()
+            try:
+                age = int(input("Введіть вік (повних років): ").strip())
+                app.add_child(name, age)
+            except ValueError:
+                print("❌ Вік має бути числом!")
+
+        elif choice == "2":
+            name = input("Введіть ім'я дитини для діагностики: ").strip()
+            app.run_diagnostics(name)
+
+        elif choice == "3":
+            app.show_children_by_age()
+
+        elif choice == "4":
+            print("👋 Роботу завершено. Дані надійно збережені в базі!")
+            break
+        else:
+            print("❌ Некоректний вибір, спробуйте ще раз.")
+
+
+if __name__ == "__main__":
+    main()
